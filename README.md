@@ -11,6 +11,7 @@
 ### 3.1 Root Directory
 
 ### 3.2 Assembly instruction
+The assembly instructions are demonstrated in the GIFs below. Each module is clearly labeled corresponding to the name of its STL file. 
 
 ### 3.3 Electronic connection
 
