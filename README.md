@@ -29,7 +29,6 @@ The assembly instructions are demonstrated in the GIFs below. Each module is cle
 | Item  | Pics  | Purchasing list  |
 | :------------: | :------------: | :------------: |
 | Livox MID-360 | <img src="./pics/livox_avia.png" width=20%  /> | [Livox MID-360](https://www.livoxtech.com/cn/mid-360) |
-| CMOS | <img src="./pics/cmos.jpg" width=20%  /> | [MV-CA013-21UC ](https://www.hikrobotics.com/en/machinevision/productdetail?id=1314&pageNumber=1&pageSize=50) |
 | Camera Len | <img src="./pics/len.jpg" width=20%  /> | [ MVL-HF0628M-6MPE](https://m.tb.cn/h.gXmtLRX2UYzGDzH?tk=hIS7WGPOY0y) |
 | STM32 | <img src="./pics/stm32.jpg" width=25%  /> | [STM32F103C8T6](https://m.tb.cn/h.ggkS9Kp?tk=orRfWz6M784) |
 | Screen | <img src="./pics/screen.jpg" width=25%  /> | [IPS Screen 10''](https://m.tb.cn/h.ggkhQ7e?tk=LntBWz6mHDL) |
