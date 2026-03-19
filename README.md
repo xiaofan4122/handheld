@@ -28,8 +28,8 @@ The assembly instructions are demonstrated in the GIFs below. Each module is cle
 ## 5. Bill of materials (only for reference)
 | Item  | Pics  | Purchasing list  |
 | :------------: | :------------: | :------------: |
-| Livox MID-360 | <img src="./pics/livox_avia.png" width=20%  /> | [Livox MID-360](https://www.livoxtech.com/cn/mid-360) |
-| Camera Len | <img src="./pics/len.jpg" width=20%  /> | [MV-CS050-10GC](https://www.hikrobotics.com/cn/machinevision/productdetail/?id=7484) |
+| Livox MID-360 | <img src="./MID-360.png" width=20%  /> | [Livox MID-360](https://www.livoxtech.com/cn/mid-360) |
+| Camera Len | <img src="./len.jpg" width=20%  /> | [MV-CS050-10GC](https://www.hikrobotics.com/cn/machinevision/productdetail/?id=7484) |
 | STM32 | <img src="./pics/stm32.jpg" width=25%  /> | [STM32F103C8T6](https://m.tb.cn/h.ggkS9Kp?tk=orRfWz6M784) |
 | Screen | <img src="./pics/screen.jpg" width=25%  /> | [IPS Screen 10''](https://m.tb.cn/h.ggkhQ7e?tk=LntBWz6mHDL) |
 | Battery | <img src="./pics/battery.jpg" width=30%  /> | [4800mah](https://m.tb.cn/h.g5vJI7a?tk=ofKdWz6OYQm) |
