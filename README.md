@@ -31,7 +31,7 @@ The assembly instructions are demonstrated in the GIFs below. Each module is cle
 | Livox MID-360 | <img src="./Images/MID-360.png" width=20%  /> | [Livox MID-360](https://www.livoxtech.com/cn/mid-360) |
 | Camera Len | <img src="./Images/len.png" width=20%  /> | [MV-CS050-10GC](https://www.hikrobotics.com/cn/machinevision/productdetail/?id=7484) |
 | Orin Nano | <img src="./Images/orin.png" width=20%  /> | [NVIDIA Jetson Orin Nano Super Developer Kit](https://www.nvidia.com/de-de/autonomous-machines/embedded-systems/jetson-orin/nano-super-developer-kit/ ) |
-| Battery | <img src="./Images/battery.png" width=30%  /> | [12V 5100mah](https://item.jd.com/product/R_NVtsHw5OEOQOIz0uktYQ.html) |
+| Battery | <img src="./Images/battery.png" width=30%  /> | [12V 5100mAh](https://item.jd.com/product/R_NVtsHw5OEOQOIz0uktYQ.html) |
 | UGREEN 5-Port Switch | <img src="./Images/switch.png" width=30%  /> | [UGREEN 5‑Port Gigabit Switch](https://www.lulian.cn/product/1450.html) |
 
 
