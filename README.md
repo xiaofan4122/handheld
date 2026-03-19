@@ -31,9 +31,9 @@ The assembly instructions are demonstrated in the GIFs below. Each module is cle
 | Livox MID-360 | <img src="./MID-360.png" width=20%  /> | [Livox MID-360](https://www.livoxtech.com/cn/mid-360) |
 | Camera Len | <img src="./len.png" width=20%  /> | [MV-CS050-10GC](https://www.hikrobotics.com/cn/machinevision/productdetail/?id=7484) |
 | Orin Nano | <img src="./orin.png" width=20%  /> | [NVIDIA Jetson Orin Nano Super Developer Kit](https://www.nvidia.com/de-de/autonomous-machines/embedded-systems/jetson-orin/nano-super-developer-kit/ ) |
-| Battery | <img src="./pics/battery.jpg" width=30%  /> | [4800mah](https://m.tb.cn/h.g5vJI7a?tk=ofKdWz6OYQm) |
+| Battery | <img src="./battery.jpg" width=30%  /> | [12V 5100mah]([https://m.tb.cn/h.g5vJI7a?tk=ofKdWz6OYQm](https://item.jd.com/product/R_NVtsHw5OEOQOIz0uktYQ.html)) |
 | UGREEN 5-Port Switch | <img src="./switch.png" width=30%  /> | [UGREEN 5‑Port Gigabit Switch](https://www.lulian.cn/product/1450.html) |
-| TTL to 485 | <img src="./pics/485.jpg" width=30%  /> | [TTL to 485](https://m.tb.cn/h.g3SEkso?tk=eER4WEzFYmP) |
+
 
 
 ## 6. Alternative UAV Platform
