@@ -30,7 +30,7 @@ The assembly instructions are demonstrated in the GIFs below. Each module is cle
 | :------------: | :------------: | :------------: |
 | Livox MID-360 | <img src="./MID-360.png" width=20%  /> | [Livox MID-360](https://www.livoxtech.com/cn/mid-360) |
 | Camera Len | <img src="./len.png" width=20%  /> | [MV-CS050-10GC](https://www.hikrobotics.com/cn/machinevision/productdetail/?id=7484) |
-| Orin Nano | <img src="./orin.jpg" width=20%  /> | [NVIDIA Jetson Orin Nano Super Developer Kit](https://www.nvidia.com/de-de/autonomous-machines/embedded-systems/jetson-orin/nano-super-developer-kit/ ) |
+| Orin Nano | <img src="./orin.png" width=20%  /> | [NVIDIA Jetson Orin Nano Super Developer Kit](https://www.nvidia.com/de-de/autonomous-machines/embedded-systems/jetson-orin/nano-super-developer-kit/ ) |
 | Battery | <img src="./pics/battery.jpg" width=30%  /> | [4800mah](https://m.tb.cn/h.g5vJI7a?tk=ofKdWz6OYQm) |
 | TTL to USB | <img src="./pics/usb.jpg" width=30%  /> | [TTL to USB](https://m.tb.cn/h.gWzMxzBSkhSqkH3?tk=N1j3WEzIP9u) |
 | TTL to 485 | <img src="./pics/485.jpg" width=30%  /> | [TTL to 485](https://m.tb.cn/h.g3SEkso?tk=eER4WEzFYmP) |
