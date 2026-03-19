@@ -26,7 +26,7 @@ The assembly instructions are demonstrated in the GIFs below. Each module is cle
 ### 4.2 Execution Steps
 
 ## 5. Materials (only for reference)
-| Item  | Pics  | Link  |
+| Item  | Picture  | Link  |
 | :------------: | :------------: | :------------: |
 | Livox MID-360 | <img src="./MID-360.png" width=20%  /> | [Livox MID-360](https://www.livoxtech.com/cn/mid-360) |
 | Camera Len | <img src="./len.png" width=20%  /> | [MV-CS050-10GC](https://www.hikrobotics.com/cn/machinevision/productdetail/?id=7484) |
