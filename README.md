@@ -3,6 +3,7 @@
 ### 📰 News
 
 ## 1. Introduction
+This repository provides the **Models files** (with suffix “\*.stp, “\*.SLDPRT and \*.SLDASM”) for **our handheld devices**, which can be opened and edited with [*Solidworks*](https://www.solidworks.com). The synchronization of the Mid-360 and camera is done using the PTP protocol, which is a network protocol that doesn't require an external trigger. The Orin is set as the master, and both the MID-360 and the camera will use the master timestamp.
 
 ## 2. Relevant guidance video
 
