@@ -14,7 +14,7 @@
 The assembly instructions are demonstrated in the GIFs below. Each module is clearly labeled corresponding to the name of its file in the Models folder. 
 
 <p align="center">
-  <img src="./1.gif" alt="1" width="80%">
+  <img src="./Images/1.gif" alt="1" width="80%">
 </p>
 
 ### 3.3 Electronic connection
