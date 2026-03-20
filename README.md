@@ -35,8 +35,5 @@ The assembly instructions are demonstrated in the GIFs below. Each module is cle
 | UGREEN 5-Port Switch | <img src="./Images/switch.png" width=30%  /> | [UGREEN 5‑Port Gigabit Switch](https://www.lulian.cn/product/1450.html) |
 
 
-
-## 6. Alternative UAV Platform
-
-## 7. License
+## 6. License
 
