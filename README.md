@@ -26,7 +26,7 @@ The assembly instructions are demonstrated in the GIFs below. Each module is cle
 The electronic connection of the overall system is shown in the figure below.
 
 <p align="center">
-  <img src="./Images/Connection.png" alt="1" width="80%">
+  <img src="./Images/Connection.png" alt="1" width="60%">
 </p>
 
 The battery (12V) serves as the main power source of the system. Its output is first connected to the Power Distribution Board (PDB), which distributes power to the Livox Mid-360, the camera, and the Orin Nano. In addition, the PDB also supplies power to the DC-DC converter. The converter steps the voltage down to 5V and provides the required power supply for the Ethernet switch.
