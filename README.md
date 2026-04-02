@@ -59,7 +59,9 @@ rosbag record -O ${bag_name} /camera/image/compressed /camera/exposure_time /cam
 ```
 
 4. Image Visualization
+```bash 
 rosrun image_view image_view image:=/camera/image
+```
 
 ## 5. Materials (only for reference)
 | Item  | Picture  | Link  |
