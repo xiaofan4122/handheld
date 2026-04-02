@@ -38,8 +38,28 @@ This design clearly separates the power supply path from the data transmission p
 ## 4. How to run the driver
 
 ### 4.1 Prerequisites
+Download and install [Hikvision MVS-SDK](https://www.hikrobotics.com/en/machinevision/service/download/?module=0&fileType=2&title=Machine%20Vision%20Industrial%20Camera%20SDK%20V4.7.0%20Runtime%20Package%EF%BC%88Linux%EF%BC%89) and [Livox-SDK2](https://github.com/Livox-SDK/Livox-SDK2). 
 
 ### 4.2 Execution Steps
+1. Launch the MVS camera driver with trigger mode:
+```bash
+rosrun hik_camera_ros_driver hik_camera_node _image_topic:=/camera/image _exposure_topic:=/camera/exposure_time _gain_topic:=/camera/gain _device_timestamp_topic:=/camera/device_timestamp
+```
+For more details, see [Hik Camera Ros Driver](https://github.com/xiaofan4122/hik_camera_ros_driver) 
+
+2. Start the Livox LiDAR driver:
+```bash
+roslaunch livox_ros_driver2 msg_MID360.launch
+```
+
+3. Record sensor data:
+```bash
+rosbag record -O ${bag_name} /livox/imu /livox/lidar
+rosbag record -O ${bag_name} /camera/image/compressed /camera/exposure_time /camera/gain
+```
+
+4. Image Visualization
+rosrun image_view image_view image:=/camera/image
 
 ## 5. Materials (only for reference)
 | Item  | Picture  | Link  |
