@@ -29,11 +29,9 @@ The electronic connection of the overall system is shown in the figure below.
   <img src="./Images/Connection.png" alt="1" width="60%">
 </p>
 
-The ** battery (12V) ** serves as the main power source of the system. Its output is first connected to the Power Distribution Board (PDB), which distributes power to the Livox Mid-360, the camera, and the Orin Nano. In addition, the PDB also supplies power to the DC-DC converter. The converter steps the voltage down to 5V and provides the required power supply for the Ethernet switch.
+The **battery (12V)** serves as the main power source of the system. Its output is first connected to the **Power Distribution Board (PDB)**, which distributes power to the **Livox Mid-360**, the **camera**, and the **Orin Nano**. In addition, the **PDB** also supplies power to the **DC-DC converter**. The **converter** steps the voltage down to 5V and provides the required power supply for the **UGREEN 5-Port Gigabit Switch**.
 
-For data communication, the Livox Mid-360 and the camera are connected to the UGREEN 5-Port Gigabit Switch through data cables. The switch functions as a communication hub, collecting data from the sensors and forwarding it to the Orin Nano. In this architecture, the Orin Nano acts as the central computing platform, receiving LiDAR data from the Mid-360 and image data from the camera for further processing, such as perception and sensor fusion.
-
-This design clearly separates the power supply path from the data transmission path, which makes the overall system structure easier to understand, integrate, and maintain. The PDB is responsible for stable power distribution, while the switch provides Ethernet-based communication between the sensing devices and the computing unit. Such a modular architecture is suitable for multi-sensor robotic or perception systems and also makes future hardware expansion more convenient.
+For data communication, the **Livox Mid-360** and the **camera** are connected to the **switch** through data cables. The **switch** functions as a communication hub, collecting data from the sensors and forwarding it to the **Orin Nano**. In this architecture, the **Orin Nano** acts as the central computing platform, receiving LiDAR data from the **Mid-360** and image data from the **camera** for further processing, such as perception and sensor fusion.
 
 ## 4. How to run the driver
 
