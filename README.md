@@ -33,6 +33,8 @@ The **battery (12V)** serves as the main power source of the system. Its output 
 
 For data communication, the **Livox Mid-360** and the **camera** are connected to the **switch** through data cables. The **switch** functions as a communication hub, collecting data from the sensors and forwarding it to the **Orin Nano**. In this architecture, the **Orin Nano** acts as the central computing platform, receiving LiDAR data from the **Mid-360** and image data from the **camera** for further processing, such as perception and sensor fusion.
 
+For timestamp synchronization, the system uses the Precision Time Protocol (PTP) over Ethernet. In this configuration, the Orin Nano is configured as the PTP master clock, while the Livox Mid-360 and the GigE camera operate as slave devices. After startup, the Orin continuously broadcasts PTP synchronization messages through the Ethernet network, and the switch forwards these messages to the connected sensors. The Mid-360 supports IEEE 1588v2.0 and can automatically synchronize its internal clock to the master clock once connected to the network. The camera also synchronizes its timestamp register through IEEE 1588 after the corresponding PTP function is enabled. For more details, see [Livox MID-360](https://www.livoxtech.com/cn/mid-360) and [MV-CS050-10GC](https://www.hikrobotics.com/cn/machinevision/productdetail/?id=7484).
+
 ## 4. How to run the driver
 
 ### 4.1 Prerequisites
