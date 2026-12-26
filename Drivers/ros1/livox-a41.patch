@@ -1,0 +1,178 @@
+--- a/src/comm/pub_handler.cpp
++++ b/src/comm/pub_handler.cpp
+@@ -26,10 +26,88 @@
+ 
+ #include <cstdlib>
+ #include <chrono>
++#include <iomanip>
+ #include <iostream>
+ #include <limits>
+ 
+ namespace livox_ros {
++
++namespace {
++const char* TimeTypeToString(uint8_t time_type) {
++  switch (time_type) {
++    case kTimestampTypeNoSync:
++      return "no_sync";
++    case kTimestampTypeGptpOrPtp:
++      return "ptp";
++    case kTimestampTypeGps:
++      return "gps";
++    default:
++      return "unknown";
++  }
++}
++
++const char* DataTypeToString(uint8_t data_type) {
++  switch (data_type) {
++    case kLivoxLidarImuData:
++      return "imu";
++    case kLivoxLidarCartesianCoordinateHighData:
++      return "cart_high";
++    case kLivoxLidarCartesianCoordinateLowData:
++      return "cart_low";
++    case kLivoxLidarSphericalCoordinateData:
++      return "spherical";
++    default:
++      return "unknown";
++  }
++}
++
++uint64_t EnforceMonotonicTimestamp(uint32_t handle, uint8_t data_type,
++                                   uint8_t time_type, uint64_t curr_ts) {
++  if (time_type == kTimestampTypeNoSync) {
++    return curr_ts;
++  }
++  static std::mutex ts_mutex;
++  static std::map<uint64_t, uint64_t> last_ts_by_stream;
++  uint64_t key = (static_cast<uint64_t>(handle) << 32) | data_type;
++  uint64_t last_ts = 0;
++  bool has_last = false;
++  {
++    std::lock_guard<std::mutex> lock(ts_mutex);
++    auto it = last_ts_by_stream.find(key);
++    if (it != last_ts_by_stream.end()) {
++      last_ts = it->second;
++      has_last = true;
++    }
++    if (has_last && curr_ts < last_ts) {
++      int64_t diff_ns = static_cast<int64_t>(curr_ts) - static_cast<int64_t>(last_ts);
++      double prev_s = static_cast<double>(last_ts) / 1e9;
++      double curr_s = static_cast<double>(curr_ts) / 1e9;
++      double diff_s = curr_s - prev_s;
++      std::ios::fmtflags flags = std::cout.flags();
++      std::streamsize prec = std::cout.precision();
++      std::cout << "[BACKTRACK][packet] handle: " << handle
++                << ", stream: " << DataTypeToString(data_type)
++                << ", time_type: " << static_cast<int>(time_type)
++                << " (" << TimeTypeToString(time_type) << ")"
++                << ", prev_ns: " << last_ts
++                << ", curr_ns: " << curr_ts
++                << ", diff_ns: " << diff_ns
++                << ", prev_s: " << std::fixed << std::setprecision(9) << prev_s
++                << ", curr_s: " << std::fixed << std::setprecision(9) << curr_s
++                << ", diff_s: " << std::fixed << std::setprecision(9) << diff_s
++                << ", action: clamp"
++                << std::endl;
++      std::cout.flags(flags);
++      std::cout.precision(prec);
++      curr_ts = last_ts;
++    }
++    last_ts_by_stream[key] = curr_ts;
++  }
++  return curr_ts;
++}
++
++const auto kTimeTypeLogInterval = std::chrono::seconds(5);
++}  // namespace
+ 
+ std::atomic<bool> PubHandler::is_timestamp_sync_;
+ 
+@@ -102,11 +180,54 @@
+     return;
+   }
+ 
+-  if (data->time_type != kTimestampTypeNoSync) {
+-    is_timestamp_sync_.store(true);
+-  } else {
++  {
++    static std::mutex time_type_mutex;
++    static std::map<uint32_t, uint8_t> last_time_type_by_handle;
++    static std::map<uint32_t, std::chrono::steady_clock::time_point> last_time_log_by_handle;
++    uint8_t current_time_type = data->time_type;
++    uint8_t last_time_type = 0xFF;
++    bool changed = false;
++    bool periodic = false;
++    auto now = std::chrono::steady_clock::now();
++    {
++      std::lock_guard<std::mutex> lock(time_type_mutex);
++      auto it = last_time_type_by_handle.find(handle);
++      if (it == last_time_type_by_handle.end() || it->second != current_time_type) {
++        if (it != last_time_type_by_handle.end()) {
++          last_time_type = it->second;
++        }
++        last_time_type_by_handle[handle] = current_time_type;
++        changed = true;
++      }
++      auto &last_log = last_time_log_by_handle[handle];
++      if (last_log.time_since_epoch().count() == 0 ||
++          now - last_log >= kTimeTypeLogInterval) {
++        last_log = now;
++        periodic = true;
++      }
++    }
++    if (changed) {
++      std::cout << "livox time_type changed, handle: " << handle
++                << ", prev: " << static_cast<int>(last_time_type)
++                << ", curr: " << static_cast<int>(current_time_type)
++                << " (" << TimeTypeToString(current_time_type) << ")"
++                << std::endl;
++    }
++    if (periodic) {
++      std::cout << "livox time_type periodic, handle: " << handle
++                << ", curr: " << static_cast<int>(current_time_type)
++                << " (" << TimeTypeToString(current_time_type) << ")"
++                << std::endl;
++    }
++  }
++
++  // A4.1: only accept the board's PPS + RMC mode. Drop both IMU and
++  // point packets before they can introduce PTP or boot time into ROS.
++  if (data->time_type != kTimestampTypeGps) {
+     is_timestamp_sync_.store(false);
+-  }
++    return;
++  }
++  is_timestamp_sync_.store(true);
+ 
+   if (data->data_type == kLivoxLidarImuData) {
+     if (self->imu_callback_) {
+@@ -116,6 +237,8 @@
+       imu_data.handle = handle;
+       imu_data.time_stamp = GetEthPacketTimestamp(data->time_type,
+                                                   data->timestamp, sizeof(data->timestamp));
++      imu_data.time_stamp = EnforceMonotonicTimestamp(handle, data->data_type,
++                                                      data->time_type, imu_data.time_stamp);
+       imu_data.gyro_x = imu->gyro_x;
+       imu_data.gyro_y = imu->gyro_y;
+       imu_data.gyro_z = imu->gyro_z;
+@@ -124,6 +247,9 @@
+       imu_data.acc_z = imu->acc_z;
+       self->imu_callback_(&imu_data, self->imu_client_data_);
+     }
++    return;
++  }
++  if (data->dot_num == 0) {
+     return;
+   }
+   RawPacket packet = {};
+@@ -142,6 +268,8 @@
+   packet.point_interval = data->time_interval * 100 / data->dot_num;  //ns
+   packet.time_stamp = GetEthPacketTimestamp(data->time_type,
+                                             data->timestamp, sizeof(data->timestamp));
++  packet.time_stamp = EnforceMonotonicTimestamp(handle, data->data_type,
++                                                data->time_type, packet.time_stamp);
+   uint32_t length = data->length - sizeof(LivoxLidarEthernetPacket) + 1;
+   packet.raw_data.insert(packet.raw_data.end(), data->data, data->data + length);
+   {

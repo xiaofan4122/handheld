@@ -1,0 +1,662 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -10,13 +10,10 @@
+   message_generation
+   roscpp
+   sensor_msgs
+-  cv_bridge
+   image_transport
+   std_msgs
+ )
+-if(BUILD_CAMERA_NODE)
+-  find_package(OpenCV REQUIRED)
+-endif()
++
+ 
+ if(BUILD_CAMERA_NODE)
+   # =============================================================
+@@ -87,7 +84,6 @@
+ 
+ if(BUILD_CAMERA_NODE)
+   include_directories(
+-    ${OpenCV_INCLUDE_DIRS}
+     ${MVS_INCLUDE_DIR}
+   )
+ 
+@@ -100,7 +96,6 @@
+ 
+   target_link_libraries(hik_camera_node
+     ${catkin_LIBRARIES}
+-    ${OpenCV_LIBRARIES}
+     ${MVS_LIBRARY}
+     X11
+     pthread
+--- a/src/hik_camera_node.cpp
++++ b/src/hik_camera_node.cpp
+@@ -1,19 +1,22 @@
++#include "a41_clock.hpp"
++#include <sensor_msgs/Imu.h>
++#include <chrono>
+ #include <ros/ros.h>
+ #include <image_transport/image_transport.h>
+-#include <cv_bridge/cv_bridge.h>
+ #include <sensor_msgs/Image.h>
+-#include <opencv2/opencv.hpp>
+ #include <std_msgs/Float32.h>
+ #include <std_msgs/UInt64.h>
+ 
+ #include "MvCameraControl.h"
+ #include "hik_camera_ros_driver/HikFrame.h"
+ 
++#include <atomic>
+ #include <cstdlib>
+ #include <cstring>
+ #include <iostream>
+ #include <string>
+ #include <utility>
++#include <unistd.h>
+ 
+ using namespace std;
+ 
+@@ -32,6 +35,54 @@
+     ros::Publisher gain_pub_;
+     ros::Publisher device_timestamp_pub_;
+     ros::Publisher packed_frame_pub_;
++    ros::Publisher trigger_timestamp_pub_;
++    ros::Publisher recovered_pub_;
++
++    // The readiness probe needs normal images before rosbag subscribes.
++    // After it exits, hold complete frames until the recorder connects.
++    string gate_, active_;
++    bool recording_ = false;
++    uint64_t connected_at_ = 0;
++    uint64_t waiting_since_ = 0;
++    bool holdFrame() {
++        if (gate_.empty()) return false;
++        if (access((gate_+".stop").c_str(), F_OK)==0) return true;
++        if (recording_ || access(gate_.c_str(), F_OK)!=0) return false;
++        if (access(active_.c_str(), F_OK)!=0) return true;
++        if (!waiting_since_) waiting_since_ = mono();
++        if (!image_pub_.getNumSubscribers() ||
++            !exposure_pub_.getNumSubscribers() || !gain_pub_.getNumSubscribers() ||
++            !device_timestamp_pub_.getNumSubscribers() ||
++            (trigger_timestamp_pub_ && !trigger_timestamp_pub_.getNumSubscribers())) {
++            connected_at_ = 0;
++            if (mono()-waiting_since_ > 4000000000ULL) {
++                ROS_ERROR("A4.1 recorder failed to subscribe to all camera topics");
++                ros::shutdown();
++            }
++            return true;
++        }
++        if (!connected_at_) connected_at_ = mono();
++        if (mono()-connected_at_ < 50000000) return true;
++        recording_ = true;
++        ROS_INFO("A4.1 camera recording subscribers ready");
++        return false;
++    }
++
++    string trigger_event_, trigger_timestamp_topic_;
++    A41Clock board_;
++    uint64_t tick_hz_ = 0;
++    ros::Subscriber imu_;
++    static uint64_t mono() {
++        return std::chrono::duration_cast<std::chrono::nanoseconds>(
++            std::chrono::steady_clock::now().time_since_epoch()).count();
++    }
++    void imuSample(const sensor_msgs::Imu::ConstPtr& msg) {
++        board_.sample(msg->header.stamp.toNSec(), mono());
++    }
++    bool camera_ready_ = false;
++    bool event_configured_ = false;
++    unsigned int previous_event_selector_ = 0;
++    unsigned int previous_event_notification_ = 0;
+ 
+     void* handle_;
+     unsigned char* pData_;
+@@ -48,9 +99,6 @@
+     string frame_id_;
+     PublishMode publish_mode_;
+ 
+-    bool use_ptp_;
+-    ros::Time boot_time_offset_;
+-    bool is_offset_calculated_;
+     bool has_warned_missing_chunk_metadata_;
+ 
+ public:
+@@ -64,8 +112,6 @@
+           nDataSize_(0),
+           nDataForRGBSize_(0),
+           publish_mode_(SPLIT_TOPICS),
+-          use_ptp_(false),
+-          is_offset_calculated_(false),
+           has_warned_missing_chunk_metadata_(false) {
+         pnh_.param<string>("image_topic", image_topic_, "/hik_camera/image_raw");
+         pnh_.param<string>("exposure_topic", exposure_topic_, "/hik_camera/exposure_time");
+@@ -73,6 +119,8 @@
+         pnh_.param<string>("device_timestamp_topic", device_timestamp_topic_, "/hik_camera/device_timestamp");
+         pnh_.param<string>("packed_topic", packed_topic_, "/hik_camera/frame");
+         pnh_.param<string>("frame_id", frame_id_, "camera_optical_frame");
++        pnh_.param<string>("trigger_event", trigger_event_, "FrameStart");
++        pnh_.param<string>("trigger_timestamp_topic", trigger_timestamp_topic_, "");
+         publish_mode_ = parsePublishMode();
+ 
+         printUsageHint();
+@@ -82,7 +130,13 @@
+ 
+     ~HikCameraNode() {
+         if (handle_) {
+-            MV_CC_StopGrabbing(handle_);
++            if (camera_ready_) {
++                MV_CC_StopGrabbing(handle_);
++            }
++            if (event_configured_) {
++                MV_CC_SetEnumValue(handle_, "EventNotification", previous_event_notification_);
++                MV_CC_SetEnumValue(handle_, "EventSelector", previous_event_selector_);
++            }
+             MV_CC_CloseDevice(handle_);
+             MV_CC_DestroyHandle(handle_);
+         }
+@@ -106,15 +160,23 @@
+     }
+ 
+     void setupPublishers() {
++        if (!trigger_timestamp_topic_.empty()) {
++            trigger_timestamp_pub_ = nh_.advertise<std_msgs::UInt64>(trigger_timestamp_topic_, 128);
++            recovered_pub_ = nh_.advertise<std_msgs::UInt64>("/camera/recovered_stamp", 8);
++        }
+         if (publish_mode_ == PACKED) {
+             packed_frame_pub_ = nh_.advertise<hik_camera_ros_driver::HikFrame>(packed_topic_, 1);
+             return;
+         }
+ 
+-        image_pub_ = it_.advertise(image_topic_, 1);
+-        exposure_pub_ = nh_.advertise<std_msgs::Float32>(exposure_topic_, 1);
+-        gain_pub_ = nh_.advertise<std_msgs::Float32>(gain_topic_, 1);
+-        device_timestamp_pub_ = nh_.advertise<std_msgs::UInt64>(device_timestamp_topic_, 1);
++        if (getenv("A41_CAMERA_GATE") && getenv("A41_BAG_ACTIVE")) {
++            gate_ = getenv("A41_CAMERA_GATE");
++            active_ = getenv("A41_BAG_ACTIVE");
++        }
++        image_pub_ = it_.advertise(image_topic_, 4);
++        exposure_pub_ = nh_.advertise<std_msgs::Float32>(exposure_topic_, 4);
++        gain_pub_ = nh_.advertise<std_msgs::Float32>(gain_topic_, 4);
++        device_timestamp_pub_ = nh_.advertise<std_msgs::UInt64>(device_timestamp_topic_, 4);
+     }
+ 
+     void printUsageHint() {
+@@ -157,9 +219,18 @@
+             return;
+         }
+ 
+-        ROS_INFO("Found %d devices. Connecting to the first one...", stDeviceList_.nDeviceNum);
+-
+-        nRet = MV_CC_CreateHandle(&handle_, stDeviceList_.pDeviceInfo[0]);
++        // MVS may list one camera twice on eth0 when it has two IPv4 addresses.
++        unsigned selected = 0;
++        for (unsigned i = 0; i < stDeviceList_.nDeviceNum; ++i) {
++            const auto *d = stDeviceList_.pDeviceInfo[i];
++            if (d->nTLayerType != MV_GIGE_DEVICE) continue;
++            const auto &g = d->SpecialInfo.stGigEInfo;
++            if ((g.nCurrentIp & g.nCurrentSubNetMask) == (g.nNetExport & g.nCurrentSubNetMask)) {
++                selected = i;
++                break;
++            }
++        }
++        nRet = MV_CC_CreateHandle(&handle_, stDeviceList_.pDeviceInfo[selected]);
+         if (MV_OK != nRet) {
+             ROS_ERROR("Create Handle failed!");
+             return;
+@@ -193,6 +264,9 @@
+         loadUserSet(user_set_id);
+ 
+         printCameraConfig();
++        if (!configureTriggerEvent()) {
++            return;
++        }
+ 
+         MVCC_INTVALUE stParam;
+         memset(&stParam, 0, sizeof(MVCC_INTVALUE));
+@@ -209,11 +283,105 @@
+             return;
+         }
+ 
++        camera_ready_ = true;
++
+         if (publish_mode_ == PACKED) {
+             ROS_INFO("Hikvision Camera Initialized. Publishing packed frames to [%s]", packed_topic_.c_str());
+         } else {
+             ROS_INFO("Hikvision Camera Initialized. Publishing image to [%s]", image_topic_.c_str());
+         }
++    }
++
++    static void __stdcall onTriggerEvent(MV_EVENT_OUT_INFO* event, void* user) {
++        auto& node = *static_cast<HikCameraNode*>(user);
++        if (event) node.board_.event((uint64_t(event->nTimestampHigh) << 32) |
++                                      event->nTimestampLow, mono());
++    }
++
++    bool configureTriggerEvent() {
++        bool enabled = true;
++        if (MV_CC_GetBoolValue(handle_, "GevIEEE1588", &enabled) != MV_OK ||
++            (enabled && MV_CC_SetBoolValue(handle_, "GevIEEE1588", false) != MV_OK) ||
++            MV_CC_GetBoolValue(handle_, "GevIEEE1588", &enabled) != MV_OK || enabled) {
++            ROS_ERROR("A4.1 requires camera PTP to be disabled. Cannot confirm GevIEEE1588=0.");
++            return false;
++        }
++        auto set = [&](const char* key, const char* value) {
++            int code = MV_CC_SetEnumValueByString(handle_, key, value);
++            if (code != MV_OK) ROS_ERROR("A4.1 %s=%s failed: 0x%x", key, value, code);
++            return code == MV_OK;
++        };
++        // MV-CS020-10GC only has FrameBurstStart. FrameStart is still an event.
++        MVCC_ENUMVALUE trigger = {};
++        MVCC_ENUMENTRY current = {};
++        if (MV_CC_GetEnumValue(handle_, "TriggerSelector", &trigger) != MV_OK) return false;
++        current.nValue = trigger.nCurValue;
++        if (MV_CC_GetEnumEntrySymbolic(handle_, "TriggerSelector", &current) != MV_OK) return false;
++        if (!strcmp(current.chSymbolic, "FrameBurstStart")) {
++            MVCC_INTVALUE_EX count = {};
++            if (MV_CC_GetIntValueEx(handle_, "AcquisitionBurstFrameCount", &count) != MV_OK ||
++                (count.nCurValue != 1 && MV_CC_SetIntValueEx(handle_, "AcquisitionBurstFrameCount", 1) != MV_OK)) {
++                ROS_ERROR("Could not select one frame per Line0 trigger");
++                return false;
++            }
++        } else if (strcmp(current.chSymbolic, "FrameStart") && !set("TriggerSelector","FrameStart")) {
++            return false;
++        }
++        bool limit = false;
++        if (MV_CC_GetBoolValue(handle_,"AcquisitionFrameRateEnable",&limit) == MV_OK && limit &&
++            MV_CC_SetBoolValue(handle_,"AcquisitionFrameRateEnable",false) != MV_OK) {
++            ROS_ERROR("Could not remove camera frame rate limit");
++            return false;
++        }
++        if (!set("TriggerMode","Off") || !set("TriggerSource","Line0") || !set("TriggerActivation","RisingEdge") ||
++            !set("TriggerMode","On")) return false;
++        MVCC_FLOATVALUE delay = {};
++        if (MV_CC_GetFloatValue(handle_, "TriggerDelay", &delay) == MV_OK && delay.fCurValue != 0 &&
++            MV_CC_SetFloatValue(handle_, "TriggerDelay", 0) != MV_OK) {
++            ROS_ERROR("Could not clear camera trigger delay");
++            return false;
++        }
++        ROS_INFO("A4.1 Line0 rising edge enabled, one image per pulse");
++        if (!trigger_timestamp_pub_) return true;
++        MVCC_INTVALUE_EX freq = {};
++        int ret = MV_CC_GetIntValueEx(handle_, "GevTimestampTickFrequency", &freq);
++        if (ret != MV_OK || freq.nCurValue <= 0) {
++            ROS_ERROR("A4.1 camera tick frequency unavailable");
++            return false;
++        }
++        tick_hz_ = freq.nCurValue;
++        imu_ = nh_.subscribe("/livox/imu", 1, &HikCameraNode::imuSample, this,
++                             ros::TransportHints().tcpNoDelay());
++        MVCC_ENUMVALUE selector = {};
++        MVCC_ENUMVALUE notification = {};
++        ret = MV_CC_GetEnumValue(handle_, "EventSelector", &selector);
++        if (ret == MV_OK) {
++            ret = MV_CC_SetEnumValueByString(handle_, "EventSelector", trigger_event_.c_str());
++        }
++        if (ret != MV_OK) {
++            ROS_ERROR("Cannot select camera event [%s]: 0x%x", trigger_event_.c_str(), ret);
++            return false;
++        }
++        ret = MV_CC_GetEnumValue(handle_, "EventNotification", &notification);
++        if (ret != MV_OK) {
++            MV_CC_SetEnumValue(handle_, "EventSelector", selector.nCurValue);
++            ROS_ERROR("Cannot read notification state for camera event [%s]: 0x%x", trigger_event_.c_str(), ret);
++            return false;
++        }
++        previous_event_selector_ = selector.nCurValue;
++        previous_event_notification_ = notification.nCurValue;
++        event_configured_ = true;
++
++        ret = MV_CC_SetEnumValueByString(handle_, "EventNotification", "On");
++        if (ret == MV_OK) {
++            ret = MV_CC_RegisterEventCallBackEx(handle_, trigger_event_.c_str(), onTriggerEvent, this);
++        }
++        if (ret != MV_OK) {
++            ROS_ERROR("Cannot enable camera event [%s]: 0x%x", trigger_event_.c_str(), ret);
++            return false;
++        }
++        ROS_INFO("A4.1 matching FrameStart to IMU time and 10 Hz pulses");
++        return true;
+     }
+ 
+     void loadUserSet(int set_id) {
+@@ -276,69 +444,6 @@
+         }
+ 
+         ROS_INFO("==========================================");
+-    }
+-
+-    pair<bool, string> checkPtpLockedStatus() {
+-        bool ptp_enable = false;
+-        MVCC_ENUMVALUE ptp_status_enum = {0};
+-
+-        int ret_enable = MV_CC_GetBoolValue(handle_, "GevIEEE1588", &ptp_enable);
+-        int ret_status = MV_CC_GetEnumValue(handle_, "GevIEEE1588Status", &ptp_status_enum);
+-
+-        string status_str = "Unknown";
+-        switch (ptp_status_enum.nCurValue) {
+-            case 0: status_str = "Initializing"; break;
+-            case 2: status_str = "Disabled"; break;
+-            case 3: status_str = "Listening"; break;
+-            case 5: status_str = "Master"; break;
+-            case 8: status_str = "Slave"; break;
+-            default: status_str = to_string(ptp_status_enum.nCurValue); break;
+-        }
+-
+-        if (ret_enable == MV_OK && ret_status == MV_OK) {
+-            if (ptp_enable && ptp_status_enum.nCurValue == 8) {
+-                return make_pair(true, status_str);
+-            }
+-        }
+-        return make_pair(false, status_str);
+-    }
+-
+-    ros::Time computeImageTimestamp(uint64_t dev_time_ns) {
+-        const uint64_t ABSOLUTE_TIME_THRESHOLD = 1600000000000000000ULL;
+-
+-        pair<bool, string> ptp_status = checkPtpLockedStatus();
+-        bool should_hard_sync = ptp_status.first;
+-        bool is_timestamp_absolute = (dev_time_ns > ABSOLUTE_TIME_THRESHOLD);
+-
+-        if (is_timestamp_absolute) {
+-            should_hard_sync = true;
+-        }
+-
+-        if (should_hard_sync != use_ptp_) {
+-            if (should_hard_sync) {
+-                if (is_timestamp_absolute) {
+-                    ROS_WARN("\033[32m[SYNC SWITCH] Timestamp looks like Unix Time! Enforcing Hard Sync.\033[0m");
+-                } else {
+-                    ROS_WARN("\033[32m[SYNC SWITCH] PTP Locked (State: %s)! Switching to Hard Sync.\033[0m", ptp_status.second.c_str());
+-                }
+-            } else {
+-                ROS_WARN("\033[33m[SYNC SWITCH] PTP Lost. Switching to Soft Sync.\033[0m");
+-                is_offset_calculated_ = false;
+-            }
+-            use_ptp_ = should_hard_sync;
+-        }
+-
+-        ros::Time image_timestamp;
+-        if (use_ptp_) {
+-            image_timestamp.fromNSec(dev_time_ns);
+-        } else {
+-            if (!is_offset_calculated_) {
+-                boot_time_offset_ = ros::Time::now() - ros::Duration(dev_time_ns / 1e9);
+-                is_offset_calculated_ = true;
+-            }
+-            image_timestamp = boot_time_offset_ + ros::Duration(dev_time_ns / 1e9);
+-        }
+-        return image_timestamp;
+     }
+ 
+     void warnIfChunkMetadataMissing(float exposure_time_us, float gain_db) {
+@@ -379,8 +484,8 @@
+         packed_frame_pub_.publish(frame_msg);
+     }
+ 
+-    void run() {
+-        if (!handle_) return;
++    int run() {
++        if (!camera_ready_) return 1;
+ 
+         MV_FRAME_OUT_INFO_EX stImageInfo = {0};
+         MV_CC_PIXEL_CONVERT_PARAM stConvertParam = {0};
+@@ -398,7 +503,22 @@
+                 uint64_t dev_time_ns = (static_cast<uint64_t>(stImageInfo.nDevTimeStampHigh) << 32) |
+                                        stImageInfo.nDevTimeStampLow;
+                 last_timestamp = dev_time_ns;
+-                ros::Time image_timestamp = computeImageTimestamp(dev_time_ns);
++                ros::Time image_timestamp = ros::Time::now();
++                if (stImageInfo.nLostPacket) {
++                    ROS_WARN("A4.1 incomplete frame=%u lost_packets=%u", stImageInfo.nFrameNum, stImageInfo.nLostPacket);
++                    continue;
++                }
++                bool recovered = false;
++                if (trigger_timestamp_pub_) {
++                    auto pulse = board_.match(dev_time_ns, tick_hz_, mono(), &recovered);
++                    if (!pulse) {
++                        ROS_WARN_THROTTLE(1.0, "A4.1 no unambiguous FrameStart match frame=%u ticks=%llu",
++                            stImageInfo.nFrameNum, (unsigned long long)dev_time_ns);
++                        continue;
++                    }
++                    image_timestamp.fromNSec(pulse);
++                }
++                if (holdFrame()) continue;
+ 
+                 stConvertParam.nWidth = stImageInfo.nWidth;
+                 stConvertParam.nHeight = stImageInfo.nHeight;
+@@ -409,14 +529,24 @@
+                 stConvertParam.pDstBuffer = pDataForRGB_;
+                 stConvertParam.nDstBufferSize = nDataForRGBSize_;
+ 
+-                int nConvertRet = MV_CC_ConvertPixelType(handle_, &stConvertParam);
++                const bool rgb = stImageInfo.enPixelType == PixelType_Gvsp_RGB8_Packed;
++                int nConvertRet = rgb ? MV_OK : MV_CC_ConvertPixelType(handle_, &stConvertParam);
+                 if (nConvertRet == MV_OK) {
+-                    cv::Mat cv_image(stImageInfo.nHeight, stImageInfo.nWidth, CV_8UC3, pDataForRGB_);
+                     std_msgs::Header header;
+                     header.stamp = image_timestamp;
+                     header.frame_id = frame_id_;
+-
+-                    sensor_msgs::ImagePtr image_msg = cv_bridge::CvImage(header, "rgb8", cv_image).toImageMsg();
++                    sensor_msgs::ImagePtr image_msg(new sensor_msgs::Image());
++                    image_msg->header = header;
++                    image_msg->encoding = "rgb8";
++                    image_msg->width = stImageInfo.nWidth;
++                    image_msg->height = stImageInfo.nHeight;
++                    image_msg->step = 3 * image_msg->width;
++                    const auto bytes = size_t(image_msg->step) * image_msg->height;
++                    if (rgb ? (bytes != stImageInfo.nFrameLen || bytes > nDataSize_) :
++                        (bytes != stConvertParam.nDstLen || bytes > nDataForRGBSize_)) continue;
++                    const auto *pixels = rgb ? pData_ : pDataForRGB_;
++                    image_msg->data.assign(pixels, pixels + bytes);
++
+                     warnIfChunkMetadataMissing(stImageInfo.fExposureTime, stImageInfo.fGain);
+ 
+                     if (publish_mode_ == PACKED) {
+@@ -424,6 +554,19 @@
+                     } else {
+                         publishSplitTopics(image_msg, dev_time_ns, stImageInfo.fExposureTime, stImageInfo.fGain);
+                     }
++                    if (trigger_timestamp_pub_) {
++                        std_msgs::UInt64 t;
++                        t.data = image_timestamp.toNSec();
++                        trigger_timestamp_pub_.publish(t);
++                        if (recovered) {
++                            recovered_pub_.publish(t);
++                            ROS_WARN("A4.1 recovered isolated event frame=%u stamp=%llu ticks=%llu",
++                                     stImageInfo.nFrameNum, (unsigned long long)t.data,
++                                     (unsigned long long)dev_time_ns);
++                        }
++                    }
++                } else {
++                    ROS_WARN_THROTTLE(1.0, "A4.1 RGB conversion failed: 0x%x", nConvertRet);
+                 }
+             }
+ 
+@@ -438,7 +581,7 @@
+                 if (MV_CC_GetFloatValue(handle_, "ExposureTime", &stExp) == MV_OK) current_exp = stExp.fCurValue;
+                 if (MV_CC_GetFloatValue(handle_, "Gain", &stGain) == MV_OK) current_gain = stGain.fCurValue;
+ 
+-                string sync_mode = use_ptp_ ? "Hard(PTP)" : "Soft";
++                string sync_mode = trigger_timestamp_pub_ ? "A4.1 estimated trigger" : "Line0 host RX";
+ 
+                 ROS_INFO("[MONITOR] FPS: %.3f | Exp: %.3f us | Gain: %.3f dB | TS: %llu | Sync: %s",
+                          actual_fps, current_exp, current_gain, static_cast<unsigned long long>(last_timestamp), sync_mode.c_str());
+@@ -447,14 +590,22 @@
+                 last_log_time = now;
+             }
+ 
+-            ros::spinOnce();
+-        }
++
++        }
++        return 0;
+     }
+ };
+ 
+ int main(int argc, char** argv) {
++    if (argc == 2 && !strcmp(argv[1], "--detect")) {
++        MV_CC_DEVICE_INFO_LIST devices = {};
++        if (MV_CC_EnumDevices(MV_GIGE_DEVICE | MV_USB_DEVICE, &devices) != MV_OK) return 2;
++        puts(devices.nDeviceNum ? "fusion" : "lidar");
++        return 0;
++    }
+     ros::init(argc, argv, "hik_camera_node");
+     HikCameraNode cam;
+-    cam.run();
+-    return 0;
++    ros::AsyncSpinner spinner(1);
++    spinner.start();
++    return cam.run();
+ }
+--- /dev/null
++++ b/src/a41_clock.hpp
+@@ -0,0 +1,80 @@
++#pragma once
++#include <cstdint>
++#include <chrono>
++#include <deque>
++#include <mutex>
++
++// TIM3 is reset at each TIM2 PPS. FrameStart is the primary time anchor.
++// A missing event may bridge ONE real frame, never an invented image.
++class A41Clock {
++    struct Pulse { uint64_t ticks, board; };
++    std::mutex lock;
++    std::deque<Pulse> events;
++    uint64_t imu = 0, arrival = 0;
++    Pulse previous = {};
++    unsigned streak = 0;
++    static constexpr uint64_t period = 100000000;
++    static uint64_t distance(uint64_t a, uint64_t b) { return a>b ? a-b : b-a; }
++    void reset() {
++        events.clear();
++        previous = {};
++        streak = 0;
++    }
++public:
++    static bool inEra(uint64_t ns) {
++        const uint64_t host = std::chrono::duration_cast<std::chrono::nanoseconds>(
++            std::chrono::system_clock::now().time_since_epoch()).count();
++        return ns >= 1776988800000000000ULL && ns < 1808524800000000000ULL &&
++               distance(host, ns) > 2000000000ULL;
++    }
++    void sample(uint64_t ns, uint64_t mono) {
++        std::lock_guard<std::mutex> guard(lock);
++        const bool valid = inEra(ns);
++        if (!valid || ns <= imu || ns - imu > period || mono < arrival ||
++            mono - arrival > period) reset();
++        imu = valid ? ns : 0;
++        arrival = mono;
++    }
++    void event(uint64_t ticks, uint64_t mono) {
++        std::lock_guard<std::mutex> guard(lock);
++        if (!imu || mono < arrival || mono - arrival > 25000000 || !ticks ||
++            ticks <= previous.ticks) return;
++        const uint64_t estimate = imu + (mono - arrival);
++        const uint64_t pulse = ((estimate + period/2) / period) * period;
++        if (distance(estimate, pulse) > 20000000 || pulse <= previous.board) return;
++        if (!events.empty() && (ticks <= events.back().ticks || pulse <= events.back().board)) return;
++        events.push_back({ticks, pulse});
++        if (events.size() > 8) events.pop_front();
++    }
++    uint64_t match(uint64_t ticks, uint64_t hz, uint64_t mono=0, bool* recovered=nullptr) {
++        std::lock_guard<std::mutex> guard(lock);
++        if (recovered) *recovered = false;
++        if (!ticks || !hz || ticks <= previous.ticks) return 0;
++        const bool next = previous.board && distance(ticks-previous.ticks, hz/10) <= hz/2000;
++        const uint64_t expected = previous.board + period;
++        for (auto it = events.begin(); it != events.end(); ++it) {
++            if (distance(ticks,it->ticks) > hz/50) continue;
++            const auto ns = it->board;
++            events.erase(events.begin(), it+1);
++            // Reject a whole-cycle scheduling slip instead of relabelling this image.
++            if (ns <= previous.board || (next && ns != expected)) {
++                streak = 0;
++                return 0;
++            }
++            streak = next && ns == expected ? (streak < 3 ? streak+1 : 3) : 1;
++            previous = {ticks, ns};
++            return ns;
++        }
++        // Independent checks: three direct anchors, device interval within
++        // 0.5 ms, fresh IMU, and arrival inside this trigger's readout window.
++        if (streak < 3 || !next || !imu || mono < arrival || mono-arrival > 25000000)
++            return 0;
++        const uint64_t now = imu + (mono-arrival);
++        if (now < expected || now >= expected+90000000) return 0;
++        if (!events.empty() && events.front().board <= expected) return 0;
++        previous = {ticks, expected};
++        streak = 0;
++        if (recovered) *recovered = true;
++        return expected;
++    }
++};
+--- /dev/null
++++ b/test/test_clock.cpp
+@@ -0,0 +1,62 @@
++#include "a41_clock.hpp"
++#include <cassert>
++static void bridge_tests();
++int main() {
++    bridge_tests();
++    A41Clock c;
++    uint64_t t=1776988801000000000ULL;
++    for (int i=0; i<100; ++i) {
++        uint64_t now=100000000ULL*(i+1);
++        c.sample(t+now-4000000,now-3000000);
++        c.event(now/8,now+1500000);
++        assert(c.match(now/8+30,125000000)==t+now);
++        assert(!c.match(now/8+30,125000000));
++    }
++    c.sample(t+20000000000,1);
++    c.event(100,31000000);
++    assert(!c.match(100,125000000));
++    assert(!A41Clock::inEra(1590192000000000000ULL));
++    assert(A41Clock::inEra(1776988800000000000ULL));
++    assert(!A41Clock::inEra(1808524800000000000ULL));
++    c.sample(std::chrono::duration_cast<std::chrono::nanoseconds>(
++        std::chrono::system_clock::now().time_since_epoch()).count(),100);
++    c.event(111,200);
++    assert(!c.match(111,1000000000));
++}
++
++static void bridge_tests() {
++    const uint64_t t=1776988801000000000ULL, p=100000000, hz=100000000;
++    for(int scenario=0;scenario<10;++scenario) {
++        A41Clock c;
++        for(int i=1;i<=3;i++) {
++            c.sample(t+p*i,p*i);
++            if(i==1 && scenario==1) continue;
++            c.event(hz*i/10,p*i+1000000);
++            assert(c.match(hz*i/10+100,hz)==t+p*i);
++        }
++        for(unsigned i=1;i<=29;i++) c.sample(t+p*3+i*5000000,p*3+i*5000000);
++        bool recovered=false;
++        auto ticks=hz*4/10+100, now=p*4+46000000;
++        switch(scenario) {
++            case 1: break; // only two anchors
++            case 2: now+=30000000; break; // stale IMU
++            case 3: ticks+=hz/1000; break; // 1 ms drift
++            case 4: ticks+=hz/10; break; // real frame gap
++            case 5: c.sample(t,p*4+45000000); break; // reset
++            case 6: c.sample(0,p*4+45000000); break;
++            case 7: now-=5000000; break;
++            case 8: c.sample(t+p*4+95000000,p*4+95000000);now=p*4+96000000;break;
++            case 9: c.event(ticks,now); break; // callback rejected as too late
++        }
++        auto stamp=c.match(ticks,hz,now,&recovered);
++        if (scenario!=0 && scenario!=9) { assert(!stamp && !recovered); continue; }
++        assert(stamp==t+p*4 && recovered);
++        c.event(ticks,now);
++        assert(!c.match(ticks,hz,now));
++        c.sample(t+p*5,p*5);
++        assert(!c.match(ticks+hz/10,hz,p*5+1000000));
++        c.sample(t+p*6,p*6);
++        c.event(ticks+hz/5,p*6+1000000);
++        assert(c.match(ticks+hz/5,hz)==t+p*6);
++    }
++}
