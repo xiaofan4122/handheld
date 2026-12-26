@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>激光雷达、IMU 与相机硬件同步采集</strong><br>
-  <a href="./README.md">English</a> · <a href="#建图演示">演示</a> · <a href="#机械装配">装配</a> · <a href="#供电与接线">接线</a> · <a href="#ros-1">ROS 1</a>
+  <a href="./README.md">English</a> · <a href="#建图演示">演示</a> · <a href="#机械装配">装配</a> · <a href="#供电与接线">接线</a> · <a href="#ros-1">ROS 1</a> · <a href="#引用">引用</a>
 </p>
 
 <p align="center">
@@ -123,3 +123,16 @@ rosbag record /livox/lidar /livox/imu /camera/image/compressed \
 STM32 复位后，重启驱动并录制新包。
 
 </details>
+
+## 引用
+
+如果您在研究中使用了本手持设备，请引用我们的论文 [Elevator-LIO](https://arxiv.org/abs/2605.24495)。
+
+```bibtex
+@article{zhang2026elevatorlio,
+  title={Elevator-LIO: Robust LiDAR-Inertial Odometry for Multi-Floor Navigation under Elevator-Induced Non-Inertial Motion},
+  author={Zhang, Yifan and Huang, Yudong and Zhang, Yuchong and Li, Changze and Liu, Haoran and Yang, Ming and Qin, Tong},
+  journal={arXiv preprint arXiv:2605.24495},
+  year={2026}
+}
+```

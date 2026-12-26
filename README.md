@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>Synchronized LiDAR, IMU and camera capture</strong><br>
-  <a href="./README.zh-CN.md">简体中文</a> · <a href="#mapping-demo">Demo</a> · <a href="#assembly">Assembly</a> · <a href="#wiring">Wiring</a> · <a href="#ros-1">ROS 1</a>
+  <a href="./README.zh-CN.md">简体中文</a> · <a href="#mapping-demo">Demo</a> · <a href="#assembly">Assembly</a> · <a href="#wiring">Wiring</a> · <a href="#ros-1">ROS 1</a> · <a href="#citation">Citation</a>
 </p>
 
 <p align="center">
@@ -123,3 +123,16 @@ rosbag record /livox/lidar /livox/imu /camera/image/compressed \
 After an STM32 reset, restart the drivers and record a new bag.
 
 </details>
+
+## Citation
+
+If you use this handheld device in your research, please cite our paper [Elevator-LIO](https://arxiv.org/abs/2605.24495).
+
+```bibtex
+@article{zhang2026elevatorlio,
+  title={Elevator-LIO: Robust LiDAR-Inertial Odometry for Multi-Floor Navigation under Elevator-Induced Non-Inertial Motion},
+  author={Zhang, Yifan and Huang, Yudong and Zhang, Yuchong and Li, Changze and Liu, Haoran and Yang, Ming and Qin, Tong},
+  journal={arXiv preprint arXiv:2605.24495},
+  year={2026}
+}
+```
