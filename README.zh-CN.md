@@ -14,7 +14,11 @@
 ## 建图演示
 
 <p align="center">
-  <a href="./Images/shouchi.mp4"><img src="./Images/demo-cover.jpg" alt="播放点云建图、运动轨迹与同步相机画面演示" width="100%"></a>
+  <img src="./Images/mapping.webp" alt="实时点云建图、运动轨迹与同步相机画面" width="100%">
+</p>
+
+<p align="center">
+  <a href="https://raw.githubusercontent.com/xiaofan4122/handheld/main/Images/shouchi.mp4">下载原始视频</a> · MP4 · 1600 × 870 · 24.6 秒
 </p>
 
 ## 机械装配
