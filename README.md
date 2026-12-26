@@ -17,10 +17,6 @@ A **Jetson Orin Nano** records point clouds, IMU data and images. The **STM32 po
   <img src="./Images/mapping.webp" alt="Live point cloud mapping with the trajectory and synchronized camera view" width="100%">
 </p>
 
-<p align="center">
-  <a href="https://raw.githubusercontent.com/xiaofan4122/handheld/main/Images/shouchi.mp4">Download the original video</a> · MP4 · 1600 × 870 · 24.6 s
-</p>
-
 ## Assembly
 
 Secure the bracket to the mounting plate, then install the LiDAR, camera, Orin and display.

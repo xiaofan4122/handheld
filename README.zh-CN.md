@@ -17,10 +17,6 @@
   <img src="./Images/mapping.webp" alt="实时点云建图、运动轨迹与同步相机画面" width="100%">
 </p>
 
-<p align="center">
-  <a href="https://raw.githubusercontent.com/xiaofan4122/handheld/main/Images/shouchi.mp4">下载原始视频</a> · MP4 · 1600 × 870 · 24.6 秒
-</p>
-
 ## 机械装配
 
 先将支架固定在安装面板上，再安装雷达、相机、Orin 和显示屏。
