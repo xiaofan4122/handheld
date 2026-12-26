@@ -1,0 +1,206 @@
+{
+  "coordinates": "x along case, y vertical from the floor, z toward front acrylic",
+  "envelopes": {
+    "6S battery 55x70x37": {
+      "min_xyz_mm": [
+        -93,
+        -78,
+        -35
+      ],
+      "max_xyz_mm": [
+        -38,
+        -41,
+        35
+      ],
+      "case": {
+        "Inner_case": {
+          "overlap_mm3": 0.0,
+          "distance_mm": 4.8
+        },
+        "Front_acrylic": {
+          "overlap_mm3": 0.0,
+          "distance_mm": 14.9
+        }
+      }
+    },
+    "CM633 101x65x27.5": {
+      "min_xyz_mm": [
+        -8.5,
+        -78,
+        -39
+      ],
+      "max_xyz_mm": [
+        92.5,
+        -50.5,
+        26
+      ],
+      "case": {
+        "Inner_case": {
+          "overlap_mm3": 0.0,
+          "distance_mm": 3.0
+        },
+        "Front_acrylic": {
+          "overlap_mm3": 0.0,
+          "distance_mm": 23.9
+        }
+      }
+    },
+    "A4 PCB 100x62x1.6": {
+      "min_xyz_mm": [
+        -6,
+        -43,
+        -13
+      ],
+      "max_xyz_mm": [
+        94,
+        -41.4,
+        49
+      ],
+      "case": {
+        "Inner_case": {
+          "overlap_mm3": 0.0,
+          "distance_mm": 3.8
+        },
+        "Front_acrylic": {
+          "overlap_mm3": 0.0,
+          "distance_mm": 0.9
+        }
+      }
+    },
+    "Front board components envelope 18mm": {
+      "min_xyz_mm": [
+        -4,
+        -41.4,
+        -11
+      ],
+      "max_xyz_mm": [
+        92,
+        -23.4,
+        48.5
+      ],
+      "case": {
+        "Inner_case": {
+          "overlap_mm3": 0.0,
+          "distance_mm": 5.8
+        },
+        "Front_acrylic": {
+          "overlap_mm3": 0.0,
+          "distance_mm": 1.4
+        }
+      }
+    },
+    "PCB bottom trimmed pins envelope": {
+      "min_xyz_mm": [
+        -3,
+        -45.5,
+        -10
+      ],
+      "max_xyz_mm": [
+        91,
+        -43,
+        48.5
+      ],
+      "case": {
+        "Inner_case": {
+          "overlap_mm3": 0.0,
+          "distance_mm": 6.8
+        },
+        "Front_acrylic": {
+          "overlap_mm3": 0.0,
+          "distance_mm": 1.4
+        }
+      }
+    },
+    "RJ45 and DC right angle connector bay envelope 22mm": {
+      "min_xyz_mm": [
+        -8.5,
+        -77.4,
+        26
+      ],
+      "max_xyz_mm": [
+        92.5,
+        -50.5,
+        48
+      ],
+      "case": {
+        "Inner_case": {
+          "overlap_mm3": 0.0,
+          "distance_mm": 1.0
+        },
+        "Front_acrylic": {
+          "overlap_mm3": 0.0,
+          "distance_mm": 1.9
+        }
+      }
+    },
+    "XT60 plug and cable straight segment envelope 30mm": {
+      "min_xyz_mm": [
+        -36,
+        -41.0,
+        -9
+      ],
+      "max_xyz_mm": [
+        -6,
+        -26,
+        10
+      ],
+      "case": {
+        "Inner_case": {
+          "overlap_mm3": 0.0,
+          "distance_mm": 33.0
+        },
+        "Front_acrylic": {
+          "overlap_mm3": 0.0,
+          "distance_mm": 39.9
+        }
+      }
+    },
+    "Upper power harness space": {
+      "min_xyz_mm": [
+        13,
+        -23.0,
+        -10
+      ],
+      "max_xyz_mm": [
+        85,
+        -14,
+        36
+      ],
+      "case": {
+        "Inner_case": {
+          "overlap_mm3": 0.0,
+          "distance_mm": 12.8
+        },
+        "Front_acrylic": {
+          "overlap_mm3": 0.0,
+          "distance_mm": 13.9
+        }
+      }
+    },
+    "Left wire riser": {
+      "min_xyz_mm": [
+        -33,
+        -75,
+        -33
+      ],
+      "max_xyz_mm": [
+        -14,
+        -45,
+        25
+      ],
+      "case": {
+        "Inner_case": {
+          "overlap_mm3": 0.0,
+          "distance_mm": 8.0
+        },
+        "Front_acrylic": {
+          "overlap_mm3": 0.0,
+          "distance_mm": 24.9
+        }
+      }
+    }
+  },
+  "battery_to_switch_distance_mm": 29.5,
+  "pcb_underpin_to_switch_distance_mm": 5.0,
+  "pcb_to_switch_distance_mm": 7.5
+}

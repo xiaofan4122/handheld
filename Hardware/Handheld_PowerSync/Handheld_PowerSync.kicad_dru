@@ -1,0 +1,8 @@
+(version 1)
+
+# A full front plane leaves one usable thermal spoke at the upper USB port's
+# ground pin. Use a solid front connection and keep the bottom thermal relief.
+(rule "USB upper-port ground on front plane"
+  (layer F.Cu)
+  (condition "A.Reference == 'J106' && A.Pad_Number == '8'")
+  (constraint zone_connection solid))
